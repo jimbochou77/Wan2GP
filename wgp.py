@@ -2102,6 +2102,14 @@ args.flow_reverse = True
 processing_device = args.gpu
 if len(processing_device) == 0:
     processing_device ="cuda"
+
+def get_cuda_device_index(device_str):
+    """Extract CUDA device index from device string (e.g., 'cuda:1' -> 1, 'cuda' -> 0)"""
+    if not device_str.startswith('cuda'):
+        return 0
+    if ':' in device_str:
+        return int(device_str.split(':')[1])
+    return 0
 # torch.backends.cuda.matmul.allow_fp16_accumulation = True
 lock_ui_attention = False
 lock_ui_transformer = False
@@ -3309,9 +3317,13 @@ def load_models(model_type, override_profile = -1):
     if len(compile) > 0 and hasattr(wan_model, "custom_compile"):
         wan_model.custom_compile(backend= "inductor", mode ="default")
     compile_modules = model_def.get("compile", compile) if len(compile) > 0 else ""
-    offloadobj = offload.profile(pipe, profile_no= profile, compile = compile_modules, quantizeTransformer = False, loras = loras_transformer, perc_reserved_mem_max = perc_reserved_mem_max , vram_safety_coefficient = vram_safety_coefficient , convertWeightsFloatTo = transformer_dtype, **kwargs)  
     if len(args.gpu) > 0:
         torch.set_default_device(args.gpu)
+        # Also set the current CUDA device for pinned memory operations
+        device_idx = get_cuda_device_index(args.gpu)
+        if torch.cuda.is_available():
+            torch.cuda.set_device(device_idx)
+    offloadobj = offload.profile(pipe, profile_no= profile, compile = compile_modules, quantizeTransformer = False, loras = loras_transformer, perc_reserved_mem_max = perc_reserved_mem_max , vram_safety_coefficient = vram_safety_coefficient , convertWeightsFloatTo = transformer_dtype, **kwargs)
     transformer_type = model_type
     loaded_profile = profile
     return wan_model, offloadobj 
@@ -5001,7 +5013,7 @@ def generate_video(
         slg_layers = None
 
     offload.shared_state["_attention"] =  attn
-    device_mem_capacity = torch.cuda.get_device_properties(0).total_memory / 1048576
+    device_mem_capacity = torch.cuda.get_device_properties(get_cuda_device_index(processing_device)).total_memory / 1048576
     if  hasattr(wan_model, "vae") and hasattr(wan_model.vae, "get_VAE_tile_size"):
         VAE_tile_size = wan_model.vae.get_VAE_tile_size(vae_config, device_mem_capacity, server_config.get("vae_precision", "16") == "32")
     else:
@@ -5068,7 +5080,7 @@ def generate_video(
 
     current_video_length = video_length
     # VAE Tiling
-    device_mem_capacity = torch.cuda.get_device_properties(None).total_memory / 1048576
+    device_mem_capacity = torch.cuda.get_device_properties(get_cuda_device_index(processing_device)).total_memory / 1048576
     guide_inpaint_color = model_def.get("guide_inpaint_color", 127.5)
     extract_guide_from_window_start = model_def.get("extract_guide_from_window_start", False) 
     hunyuan_custom = "hunyuan_video_custom" in model_filename

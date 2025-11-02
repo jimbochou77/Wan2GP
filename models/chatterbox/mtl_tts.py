@@ -149,7 +149,7 @@ class ChatterboxMultilingualTTS:
         self.s3gen = s3gen
         self.ve = ve
         self.tokenizer = tokenizer
-        self.device = "cuda"
+        self.device = device
         self.conds = conds
         self.watermarker = None # perth.PerthImplicitWatermarker()
 

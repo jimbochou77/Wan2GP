@@ -82,7 +82,8 @@ class model_factory:
         VAE_dtype = torch.float32,
         mixed_precision_transformer = False
     ):
-        self.device = torch.device(f"cuda")
+        # Use the default device set by torch.set_default_device() or fallback to "cuda"
+        self.device = torch.device(torch.get_default_device() if hasattr(torch, 'get_default_device') else "cuda")
         self.VAE_dtype = VAE_dtype
         self.dtype = dtype
         torch_device = "cpu"
@@ -208,7 +209,8 @@ class model_factory:
                 return None
             if self.guidance_max_phases < 1: guide_scale = 1
             if n_prompt is None or len(n_prompt) == 0: n_prompt = "low quality, ugly, unfinished, out of focus, deformed, disfigure, blurry, smudged, restricted palette, flat colors"
-            device="cuda"
+            # Use the default device set by torch.set_default_device() or fallback to "cuda"
+            device = torch.get_default_device() if hasattr(torch, 'get_default_device') else "cuda"
             flux_dev_uso = self.name in ['flux-dev-uso']
             flux_dev_umo = self.name in ['flux-dev-umo']
             radiance = self.name in ['flux-chroma-radiance']
